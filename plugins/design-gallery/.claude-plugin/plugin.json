@@ -1,0 +1,8 @@
+{
+  "name": "design-gallery",
+  "version": "0.1.0",
+  "description": "Turn an open design decision into one web page you pick from: every option as a live control, and numbered presets side by side in your product's look.",
+  "author": { "name": "Thomas Frank", "url": "https://github.com/TomFrankly" },
+  "repository": "https://github.com/TomFrankly/skills",
+  "license": "MIT"
+}

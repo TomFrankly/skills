@@ -1,0 +1,13 @@
+{
+  "name": "tomfrankly",
+  "owner": { "name": "Thomas Frank", "url": "https://github.com/TomFrankly" },
+  "metadata": { "description": "Claude Code skills from Thomas Frank." },
+  "plugins": [
+    {
+      "name": "design-gallery",
+      "description": "Turn an open design decision into one web page you pick from: every option as a live control, and numbered presets side by side in your product's look.",
+      "source": "./plugins/design-gallery",
+      "category": "design"
+    }
+  ]
+}
