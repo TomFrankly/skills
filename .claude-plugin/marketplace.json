@@ -1,13 +1,24 @@
 {
   "name": "tomfrankly",
-  "owner": { "name": "Thomas Frank", "url": "https://github.com/TomFrankly" },
-  "metadata": { "description": "Claude Code skills from Thomas Frank." },
+  "owner": {
+    "name": "Thomas Frank",
+    "url": "https://github.com/TomFrankly"
+  },
+  "metadata": {
+    "description": "Claude Code skills from Thomas Frank."
+  },
   "plugins": [
     {
       "name": "design-gallery",
       "description": "Turn an open design decision into one web page you pick from: every option as a live control, and numbered presets side by side in your product's look.",
       "source": "./plugins/design-gallery",
       "category": "design"
+    },
+    {
+      "name": "agent-loop",
+      "description": "The issue → PR → review → merge loop for agents, in every repo: rules as a skill, hooks that catch mistakes as they're written, a CI check on what each PR adds, and setup-repo to wire a new or existing repo in.",
+      "source": "./plugins/agent-loop",
+      "category": "development"
     }
   ]
 }

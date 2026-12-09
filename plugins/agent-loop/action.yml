@@ -1,0 +1,29 @@
+name: agent-check
+description: Runs the agent-loop process lints on what a pull request adds. Errors fail the step; warnings are notes on the changed lines.
+inputs:
+  base:
+    description: The revision to compare with. Defaults to the pull request's merge base (HEAD^1 of its merge commit), which needs a checkout with fetch-depth 2.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Process lints on what this pull request adds
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        EVENT: ${{ github.event_name }}
+        CHECK: ${{ github.action_path }}/check/bin/agent-check.mjs
+      run: |
+        if [ -z "$BASE" ]; then
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != pull_request_target ]; then
+            echo "agent-check runs on pull requests; nothing to compare on a $EVENT event."
+            exit 0
+          fi
+          BASE=HEAD^1
+        fi
+        if ! git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null; then
+          echo "::error title=agent-check::$BASE isn't in the checkout. Give actions/checkout fetch-depth: 2."
+          exit 1
+        fi
+        node "$CHECK" --changed "$BASE" --annotate

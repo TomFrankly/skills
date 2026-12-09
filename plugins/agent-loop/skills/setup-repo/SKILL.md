@@ -1,0 +1,157 @@
+---
+name: setup-repo
+description: Wire a new or existing GitHub repo into the shared agent loop, or bring one up to date — a short AGENTS.md that points to the shared rules, the plugin turned on for everyone who opens the repo, the CI check on what each PR adds, Renovate for the pins, the branch ruleset and labels, then a baseline run whose findings become issues. Use when the user says "set up this repo", "start a new project", "bring this repo up to date with the loop", "set up the agent loop here", or when `agent-check doctor` shows something missing.
+---
+
+# Set up a repo for the agent loop
+
+The shared pieces live in one place and every repo points at them, so a lesson learned anywhere
+reaches every repo. This skill adds the pointers, never copies. Re-run it on a repo that is
+already set up: it changes only what `doctor` says is missing or behind.
+
+Explain each step's why to the user as you go, in a sentence: the point is that they can run and
+change this setup themselves.
+
+## 1. Look first
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/check/bin/agent-check.mjs" doctor
+gh repo view --json nameWithOwner,visibility,defaultBranchRef,isPrivate
+git remote -v; ls -a; ls .github .github/workflows 2>/dev/null
+```
+
+`doctor` lists each piece with ✓ (there), ✗ (missing) or ! (worth a look). Also note the stack
+(package manager, test and type-check commands) and any AGENTS.md, CLAUDE.md, CONTRIBUTING.md or
+`.github/` templates the repo already has.
+
+**A new repo:** create it on GitHub first, then match the local repo's hash algorithm to the
+remote (`git ls-remote` fails on a mismatch; new GitHub repos may be SHA-256, which needs
+`git init --object-format=sha256`). Commit only a README to `main`, so everything else arrives
+as a PR.
+
+## 2. One PR: "Set up the agent loop"
+
+Open an issue for it first (the loop applies to its own setup), then a branch in a worktree.
+Add only what `doctor` marked ✗:
+
+**AGENTS.md**, short. The shared rules are not repeated; only this repo's own:
+
+```markdown
+# <Repo>: agent instructions
+
+This repo follows the agent loop: the `agent-loop` skill in Claude Code, or
+<plugin repository URL>/blob/main/plugins/agent-loop/skills/agent-loop/SKILL.md.
+This file lists only what is specific to this repo, and wins where the two disagree.
+
+## Before a PR
+
+Run <the repo's test, type-check and lint commands>. All must pass.
+
+## Rules
+
+- **<rule>.** Checked by: <tool> | Warned by: <tool> | Judgment.
+```
+
+Move rules from an existing AGENTS.md or CLAUDE.md that say the same as the shared skill out of
+it; keep the repo-specific ones. A general lesson found in the old file goes to the shared home
+instead (see "Where a lesson goes" in the `agent-loop` skill): open an issue there.
+
+**CLAUDE.md** whose first line is `@AGENTS.md`, if it doesn't already import it. Keep anything
+else in it that is about this repo.
+
+**`.claude/settings.json`**, so everyone who opens the repo in Claude Code is offered the plugin
+and gets its hooks (merge into an existing file; `claude plugin marketplace list` gives the
+marketplace's name and source):
+
+```json
+{
+	"extraKnownMarketplaces": { "<marketplace>": { "source": { "source": "github", "repo": "<owner/repo>" } } },
+	"enabledPlugins": { "agent-loop@<marketplace>": true }
+}
+```
+
+**The CI step**, in the workflow that runs on pull requests (or a new
+`.github/workflows/agent-loop.yml`). Pin every action to a full commit SHA with the tag in a
+comment; take the plugin repo's current `main` commit from `git ls-remote <url> HEAD`:
+
+```yaml
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  agent-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@<sha> # <tag>
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: <owner/repo>/plugins/agent-loop@<sha> # main
+```
+
+It fails a PR on a new error and marks warnings on the changed lines only, so a repo with years of
+history isn't flooded: old findings become issues in step 4 instead.
+
+**`renovate.json`**, if there is none, so action pins and dependencies stay current through PRs:
+
+```json
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+	"minimumReleaseAge": "7 days",
+	"automerge": false
+}
+```
+
+**Issue forms and the PR template** come from the owner's `.github` repo (GitHub's default
+community files) for every repo without its own. If the repo has its own copies, keep only what is
+specific to it (say a checklist line that names its own test helpers) and delete the rest, with
+the user's OK.
+
+In the PR body, say what each piece does and how the repo gets updates to it.
+
+## 3. Repo settings (ask first: these change the repo for everyone)
+
+Show the user the exact changes and wait for a yes:
+
+- **A ruleset on the default branch**: changes only through a PR, the CI check required, squash
+  merges only, no force pushes or deletion.
+
+  ```bash
+  gh api -X POST repos/<owner>/<repo>/rulesets --input - <<'JSON'
+  { "name": "main", "target": "branch", "enforcement": "active",
+    "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+    "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" },
+      { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
+        "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false,
+        "allowed_merge_methods": ["squash"] } },
+      { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": false,
+        "required_status_checks": [ { "context": "agent-check" } ] } } ] }
+  JSON
+  ```
+
+  Add the repo's own CI job to `required_status_checks` too. Rulesets on a private repo need a
+  paid plan; if the API refuses, say so and move on.
+- **Auto-merge off** and **squash only**: `gh repo edit --enable-auto-merge=false --enable-merge-commit=false --enable-rebase-merge=false --enable-squash-merge`.
+- **Labels**: `bug`, `enhancement`, and `decision` for choices the maintainer makes
+  (`gh label create decision --color FBCA04 --description "Needs the maintainer's pick"`).
+
+## 4. Baseline
+
+Run the checks over the whole tree once and turn what they find into issues, grouped so nothing
+floods:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/check/bin/agent-check.mjs" --json
+```
+
+plus the repo's own tests and type check. One issue per lint or failing check, listing its files
+and lines, each written as an invariant ("No comment in src/ cites an issue") with where it's
+enforced. Don't fix them in the setup PR.
+
+## 5. Hand over
+
+Run `doctor` again and show the result. Tell the user what is left for them: merge the setup PR,
+anything they declined in step 3, and the baseline issues. Never merge the PR yourself.

@@ -1,0 +1,8 @@
+{
+  "name": "agent-loop",
+  "version": "0.1.0",
+  "description": "The issue → PR → review → merge loop for agents, in every repo: rules as a skill, hooks that catch mistakes as they're written, a CI check on what each PR adds, and setup-repo to wire a new or existing repo in.",
+  "author": { "name": "Thomas Frank", "url": "https://github.com/TomFrankly" },
+  "repository": "https://github.com/TomFrankly/skills",
+  "license": "MIT"
+}

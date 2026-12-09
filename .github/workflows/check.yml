@@ -15,6 +15,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # A pull request's merge commit and its base, for agent-check.
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -23,3 +25,6 @@ jobs:
           # Private words no skill may contain, kept out of this public repo. Empty on PRs from
           # forks (they get no secrets), which then run the generic checks only.
           PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+      - run: node --test
+      # The plugin's own CI check, run on this repo at the pull request's version.
+      - uses: ./plugins/agent-loop

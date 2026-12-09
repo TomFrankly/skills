@@ -18,6 +18,7 @@ Each rule says how it's enforced: **Checked by** a tool that fails CI, or **Judg
   Judgment.
 - **A skill says what to do, not where it came from.** No history of which project it was first
   built for. Judgment.
+- **Plugin code has tests** (`node:test`, no dependencies). Checked by: `node --test` in CI.
 - **US spelling, plain writing.** Judgment.
 - **Changes come as PRs; agents never merge.** Checked by: the `main` ruleset for direct pushes;
   merging is judgment.
