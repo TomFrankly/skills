@@ -15,8 +15,11 @@ specific to it, and wins where the two disagree.
    straight to a PR.
 2. **A branch**, named for its issue (`fix/12-menu-width`), in its own git worktree so parallel
    agents never mix changes. Never `git stash`: the stash list is shared by every worktree (the
-   plugin's hook blocks it).
-3. **One PR per issue.** Tuning or cleanup you notice along the way gets its own issue.
+   plugin's hook blocks it). For a before/after run use a throwaway worktree
+   (`git worktree add ../scratch <base>`) or `git diff > patch` and `git apply -R patch`.
+3. **One PR per issue, opened as a draft at your first push** with `Fixes #N` in its body, and
+   marked ready when the checks pass. The linked draft shows the issue is taken, so two agents
+   never start the same one. Tuning or cleanup you notice along the way gets its own issue.
 4. **Evidence** in the PR: test output; for anything visible, before and after screenshots from a
    check that ran the app (a looping video for motion).
 5. **CI, then one review of the finished work.** A separate reviewer only for large or risky PRs
@@ -39,12 +42,15 @@ issue, the PR and the commit message, never in the code.
   value or the old behavior. Another project's issue is linked in full. Checked by:
   `comment-history`.
 - **One-line comments** that say a non-obvious why. A longer block is only a module's or an API's
-  doc. Warned by: `long-comment`.
+  doc. Warned by: `long-comment`. A comment never restates what a test or a lint keeps true: then
+  the comment goes.
 - **No magic numbers.** A number is named, read from its source of truth (a size from the layout
   or the CSS), or gone. Warned by: `css-size-in-js` for px in script; judgment for the rest.
 - **Tests check classes, not incidents**, and the tests a PR relies on run in CI. If one doesn't,
   the PR says so and pastes the local run.
 - **Names grow with scope.** Single letters only in a scope a few lines long.
+- **Write plainly**, in code, docs and UI text, without the patterns in Wikipedia's "Signs of AI
+  writing".
 
 `agent-check --changed` shows the lints locally; the plugin's edit hook shows them after each
 edit; the CI action marks them on the PR's changed lines. `agent-check explain <lint>` gives the
