@@ -24,10 +24,12 @@ git remote -v; ls -a; ls .github .github/workflows 2>/dev/null
 (package manager, test and type-check commands) and any AGENTS.md, CLAUDE.md, CONTRIBUTING.md or
 `.github/` templates the repo already has.
 
-**A new repo:** create it on GitHub first, then match the local repo's hash algorithm to the
-remote (`git ls-remote` fails on a mismatch; new GitHub repos may be SHA-256, which needs
-`git init --object-format=sha256`). Commit only a README to `main`, so everything else arrives
-as a PR.
+**A new repo:** create it on GitHub first. The API and `gh repo create` make SHA-1 repos; only
+the web form makes SHA-256 ones, so ask the user which they want and, for SHA-256, to create it
+there. Match the local repo (`git init --object-format=sha256` for SHA-256; a push fails on a
+mismatch). If a push is declined for email privacy, set the repo's `user.email` to the account's
+`@users.noreply.github.com` address, as its other repos do. Commit only a README to `main`, so
+everything else arrives as a PR.
 
 ## 2. One PR: "Set up the agent loop"
 
