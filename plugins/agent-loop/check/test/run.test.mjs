@@ -72,6 +72,36 @@ describe('a run over a repo', () => {
 	})
 })
 
+describe('doctor', () => {
+	const { root, git, write } = repo()
+	after(() => rmSync(root, { recursive: true, force: true }))
+	git('init', '-q')
+	const doctor = (...args) => spawnSync(process.execPath, [CLI, 'doctor', ...args], { cwd: root, encoding: 'utf8' })
+
+	it('lists what a bare repo is missing, and exits 1', () => {
+		const run = doctor('--offline')
+		assert.equal(run.status, 1)
+		assert.match(run.stdout, /✗ AGENTS\.md points to the shared rules/)
+		assert.match(run.stdout, /✗ CI runs the agent-loop action, pinned by commit/)
+	})
+
+	it('passes a repo with every piece wired in', () => {
+		const sha = 'a'.repeat(64)
+		mkdirSync(join(root, '.claude'))
+		mkdirSync(join(root, '.github/workflows'), { recursive: true })
+		write('AGENTS.md', 'Follows the agent-loop skill.\n')
+		write('CLAUDE.md', '@AGENTS.md\n')
+		write('.claude/settings.json', JSON.stringify({ enabledPlugins: { 'agent-loop@market': true } }))
+		write('.github/workflows/ci.yml', `steps:\n  - uses: TomFrankly/skills/plugins/agent-loop@${sha} # main\n`)
+		write('renovate.json', '{ "extends": ["helpers:pinGitHubActionDigests"] }')
+		const run = doctor('--offline', root)
+		assert.equal(run.status, 0, run.stdout)
+		assert.doesNotMatch(run.stdout, /✗/)
+	})
+
+	it('refuses an unknown option', () => assert.equal(doctor('--nope').status, 2))
+})
+
 describe('the git stash hook', () => {
 	for (const command of ['git stash', 'git stash pop', 'git -C ../other stash list', 'npm test && git stash', 'bash -c "git stash pop"'])
 		it(`blocks ${command}`, () => assert.equal(runsGitStash(command), true))

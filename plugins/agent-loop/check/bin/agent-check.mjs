@@ -42,7 +42,15 @@ if (args[0] === 'explain') {
 }
 
 if (args[0] === 'doctor') {
-	const results = doctor(repoRoot(args[1] ?? '.'), { online: !args.includes('--offline') })
+	const rest = args.slice(1)
+	const unknown = rest.find((a) => a.startsWith('--') && a !== '--offline')
+	if (unknown) usage(`unknown option ${unknown}`)
+	let results
+	try {
+		results = doctor(repoRoot(rest.find((a) => !a.startsWith('--')) ?? '.'), { online: !rest.includes('--offline') })
+	} catch (e) {
+		usage(String(e.message ?? e).split('\n')[0])
+	}
 	for (const r of results) console.log(`${r.ok === true ? '✓' : r.ok === 'note' ? '!' : '✗'} ${r.what}${r.ok === true ? '' : `\n    ${r.fix}`}`)
 	process.exit(results.some((r) => r.ok === false) ? 1 : 0)
 }
