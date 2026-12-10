@@ -7,8 +7,8 @@ A Claude Code plugin marketplace. Each plugin is a folder in `plugins/` with a
 Each rule says how it's enforced: **Checked by** a tool that fails CI, or **Judgment**.
 
 - **Nothing private, anywhere public.** No personal paths, hosts, email addresses, tokens or
-  private project names in files, commit messages, or issue and PR text; write "the user". The
-  maintainer's name appears only in the files `.private-ok` lists. Checked by: `agent-check
+  private project names in files, commit messages, or issue and PR text; write "the user" in
+  skills. The maintainer's own name is fine. Checked by: `agent-check
   private` in CI (`check.yml` for files and commits, `text.yml` for issues, PRs and comments).
   Generic patterns live in the plugin; private words live only in the `PRIVATE_TERMS` secret and
   the maintainer's local list, never in this repo.
