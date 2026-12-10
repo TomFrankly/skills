@@ -93,7 +93,7 @@ describe('doctor', () => {
 		write('AGENTS.md', 'Follows the agent-loop skill.\n')
 		write('CLAUDE.md', '@AGENTS.md\n')
 		write('.claude/settings.json', JSON.stringify({ extraKnownMarketplaces: { market: { source: { source: 'github', repo: 'TomFrankly/skills', ref: 'agent-loop-v0.1.0' } } }, enabledPlugins: { 'agent-loop@market': true } }))
-		write('.github/workflows/ci.yml', `steps:\n  - run: npm ci --ignore-scripts\n  - uses: TomFrankly/skills/plugins/agent-loop@${sha} # main\n`)
+		write('.github/workflows/ci.yml', `# \`npm ci\` installs the lock file\nsteps:\n  - run: npm ci --ignore-scripts\n  - uses: TomFrankly/skills/plugins/agent-loop@${sha} # main\n`)
 		write('package.json', JSON.stringify({ dependencies: { a: '1.2.3', '@x/ui': 'npm:@y/ui@0.1.0-main.1' } }))
 		write('renovate.json', '{ "extends": ["helpers:pinGitHubActionDigests"] }')
 		const run = doctor('--offline', root)

@@ -83,8 +83,10 @@ export function doctor(root, { online = true } = {}) {
 		if (latest && latest !== pinned) add('note', `The action is pinned to ${pinned.slice(0, 7)}; ${repo} is at ${latest.slice(0, 7)}`, 'Renovate opens the bump; or update the pin by hand.')
 	}
 
-	const npmCi = workflows.filter((f) => /\bnpm ci\b(?![^\n]*--ignore-scripts)/.test(read(root, `.github/workflows/${f}`)))
-	if (workflows.some((f) => /\bnpm ci\b/.test(read(root, `.github/workflows/${f}`))))
+	/** A workflow's lines without its comments, so a note about `npm ci` isn't an install. */
+	const code = (f) => read(root, `.github/workflows/${f}`).replace(/(^|\s)#.*$/gm, '$1')
+	const npmCi = workflows.filter((f) => /\bnpm ci\b(?![^\n]*--ignore-scripts)/.test(code(f)))
+	if (workflows.some((f) => /\bnpm ci\b/.test(code(f))))
 		add(!npmCi.length, 'CI installs with npm ci --ignore-scripts', `Add --ignore-scripts to npm ci in ${npmCi.join(', ')}, so a dependency's install script never runs in CI; run any script the build needs by name.`)
 
 	const pkg = read(root, 'package.json')
