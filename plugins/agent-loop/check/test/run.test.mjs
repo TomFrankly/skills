@@ -99,6 +99,13 @@ describe('doctor', () => {
 		assert.doesNotMatch(run.stdout, /✗/)
 	})
 
+	it('fails a settings file that .gitignore keeps out of the repo', () => {
+		write('.gitignore', '.claude/\n')
+		assert.match(doctor('--offline').stdout, /✗ \.claude\/settings\.json turns on/)
+		write('.gitignore', '.claude/*\n!.claude/settings.json\n')
+		assert.equal(doctor('--offline').status, 0)
+	})
+
 	it('refuses an unknown option', () => assert.equal(doctor('--nope').status, 2))
 })
 

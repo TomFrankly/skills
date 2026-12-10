@@ -4,6 +4,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PLUGIN_JSON = new URL('../../.claude-plugin/plugin.json', import.meta.url)
+
+/** Whether git ignores a path, so it would never reach anyone else. */
+function ignored(root, rel) {
+	try {
+		execFileSync('git', ['check-ignore', '-q', rel], { cwd: root, stdio: 'ignore' })
+		return true
+	} catch {
+		return false
+	}
+}
 const read = (root, rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : null)
 
 /** The plugin's own GitHub `owner/repo`, from its manifest. */
@@ -39,7 +49,7 @@ export function doctor(root, { online = true } = {}) {
 		// Unreadable settings count as missing.
 	}
 	const enabled = Object.entries(settings?.enabledPlugins ?? {}).some(([id, on]) => on && id.startsWith(`${name}@`))
-	add(enabled, `.claude/settings.json turns on the ${name} plugin`, `Add the marketplace under extraKnownMarketplaces and "${name}@<marketplace>": true under enabledPlugins, so anyone who opens the repo in Claude Code gets the hooks.`)
+	add(enabled && !ignored(root, '.claude/settings.json'), `.claude/settings.json turns on the ${name} plugin, and is committed`, `Add the marketplace under extraKnownMarketplaces and "${name}@<marketplace>": true under enabledPlugins, so anyone who opens the repo in Claude Code gets the hooks. If .gitignore has \`.claude/\`, make it \`.claude/*\` and \`!.claude/settings.json\`.`)
 
 	const workflows = existsSync(join(root, '.github/workflows')) ? readdirSync(join(root, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f)) : []
 	const uses = new RegExp(`uses:\\s*${repo.replace('.', '\\.')}/plugins/${name}@([0-9a-f]+)`, 'i')

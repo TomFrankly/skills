@@ -63,7 +63,8 @@ else in it that is about this repo.
 
 **`.claude/settings.json`**, so everyone who opens the repo in Claude Code is offered the plugin
 and gets its hooks (merge into an existing file; `claude plugin marketplace list` gives the
-marketplace's name and source):
+marketplace's name and source). If `.gitignore` ignores `.claude/`, change that line to
+`.claude/*` and add `!.claude/settings.json`, so the file is committed and local settings aren't:
 
 ```json
 {
