@@ -18,8 +18,10 @@ specific to it, and wins where the two disagree.
    plugin's hook blocks it). For a before/after run use a throwaway worktree
    (`git worktree add ../scratch <base>`) or `git diff > patch` and `git apply -R patch`.
 3. **One PR per issue, opened as a draft at your first push** with `Fixes #N` in its body, and
-   marked ready when the checks pass. The linked draft shows the issue is taken, so two agents
-   never start the same one. Tuning or cleanup you notice along the way gets its own issue.
+   marked ready once the repo's checks pass on your machine. CI may skip drafts, so marking it
+   ready can be what starts CI: the PR is done when CI passes too. The linked draft shows the
+   issue is taken, so two agents never start the same one. Tuning or cleanup you notice along the
+   way gets its own issue.
    Before resolving a conflict, read the other side's PR and issue as well as your own, and keep
    what each side was for.
 4. **Evidence** in the PR: test output; for anything visible, before and after screenshots from a
