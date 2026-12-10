@@ -20,8 +20,16 @@ specific to it, and wins where the two disagree.
 3. **One PR per issue, opened as a draft at your first push** with `Fixes #N` in its body, and
    marked ready when the checks pass. The linked draft shows the issue is taken, so two agents
    never start the same one. Tuning or cleanup you notice along the way gets its own issue.
+   Before resolving a conflict, read the other side's PR and issue as well as your own, and keep
+   what each side was for.
 4. **Evidence** in the PR: test output; for anything visible, before and after screenshots from a
-   check that ran the app (a looping video for motion).
+   check that ran the app. Motion is a looping GIF, so it plays in the PR: commit it on the PR
+   branch under `.github/pr-assets/<issue>/`, link it by that commit's SHA with a `/raw/` URL, and
+   delete it in the next commit. Never a branch of its own: merged branches are deleted, and
+   `refs/pull/<n>/head` keeps the commit.
+   The PR body answers what a reviewer would ask: how it works, why this approach, what else was
+   tried and why not, and what it doesn't cover. Your conversation is gone once you finish, so the
+   PR is the only record anyone can ask.
 5. **CI, then one review of the finished work.** Every PR is reviewed by someone who didn't
    write it. For a large or risky PR (public API, CI, workflows, hooks, settings, dependencies,
    or more than about 150 changed lines) that is a separate reviewer agent; for the rest, the
