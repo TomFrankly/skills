@@ -36,10 +36,12 @@ function listFiles(root) {
 	return [...new Set([...tracked, ...untracked])].filter((rel) => inScope(rel) && existsSync(join(root, rel)))
 }
 
-/** The files changed since `ref` (committed, staged, unstaged and untracked), and each one's text at `ref`. */
-function changedSince(root, ref) {
-	const tracked = nulList(git(root, ['diff', '--name-only', '-z', '--no-renames', ref]))
-	const untracked = nulList(git(root, ['ls-files', '--others', '--exclude-standard', '-z']))
+/** The files changed since `ref` (committed, staged, unstaged and untracked), and each one's text at `ref`; `only` limits git to those paths. */
+function changedSince(root, ref, only) {
+	const paths = only ? ['--', ...only] : []
+	if (only && !only.length) return { rels: [], before: new Map() }
+	const tracked = nulList(git(root, ['diff', '--name-only', '-z', '--no-renames', ref, ...paths]))
+	const untracked = nulList(git(root, ['ls-files', '--others', '--exclude-standard', '-z', ...paths]))
 	const rels = [...new Set([...tracked, ...untracked])].filter((rel) => inScope(rel) && existsSync(join(root, rel)))
 	const before = new Map()
 	for (const rel of rels) {
@@ -80,7 +82,7 @@ export function check(dir, { changed, files } = {}) {
 	const root = repoRoot(dir)
 	const options = { repo: githubRepo(root) }
 	const subset = files ? files.map((p) => toRel(root, isAbsolute(p) ? p : resolve(dir, p))).filter(inScope) : null
-	const diff = changed ? changedSince(root, changed) : null
+	const diff = changed ? changedSince(root, changed, subset) : null
 	const pool = diff ? diff.rels : listFiles(root)
 	const rels = subset ? pool.filter((rel) => subset.includes(rel)) : pool
 	const texts = new Map(rels.map((rel) => [rel, readFileSync(join(root, rel), 'utf8')]))

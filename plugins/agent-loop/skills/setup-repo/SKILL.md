@@ -64,14 +64,19 @@ else in it that is about this repo.
 **`.claude/settings.json`**, so everyone who opens the repo in Claude Code is offered the plugin
 and gets its hooks (merge into an existing file; `claude plugin marketplace list` gives the
 marketplace's name and source). If `.gitignore` ignores `.claude/`, change that line to
-`.claude/*` and add `!.claude/settings.json`, so the file is committed and local settings aren't:
+`.claude/*` and add `!.claude/settings.json`, so the file is committed and local settings aren't.
+Pin the marketplace to the plugin's latest release tag (`git ls-remote --tags <url> 'agent-loop-v*'`),
+so the hooks run reviewed code, never the tip of the default branch:
 
 ```json
 {
-	"extraKnownMarketplaces": { "<marketplace>": { "source": { "source": "github", "repo": "<owner/repo>" } } },
+	"extraKnownMarketplaces": { "<marketplace>": { "source": { "source": "github", "repo": "<owner/repo>", "ref": "agent-loop-v<version>" } } },
 	"enabledPlugins": { "agent-loop@<marketplace>": true }
 }
 ```
+
+A tag, not a commit: a commit `ref` needs a recent Claude Code, and the docs only promise 40-character
+SHA-1 commits.
 
 **The CI step**, in the workflow that runs on pull requests (or a new
 `.github/workflows/agent-loop.yml`). Pin every action to a full commit SHA with the tag in a
@@ -95,9 +100,26 @@ jobs:
 ```
 
 It fails a PR on a new error and marks warnings on the changed lines only, so a repo with years of
-history isn't flooded: old findings become issues in step 4 instead.
+history isn't flooded: old findings become issues in step 4 instead. The action runs on the job's
+Node (20 or later); a job without one gives the action `node-version: 24`.
 
-**`renovate.json`**, if there is none, so action pins and dependencies stay current through PRs:
+**A public repo** also checks that nothing private reaches it: give the action `private: 'true'`
+and `private-terms: ${{ secrets.PRIVATE_TERMS }}`, with `fetch-depth: 0` so it reads every commit
+message a PR adds, and add the same step in a workflow on `issues`, `issue_comment`,
+`pull_request_target`, `pull_request_review` and `pull_request_review_comment` (checkout with no
+`ref`, so it runs the default branch's code), which checks the text people write there. The words
+live only in the `PRIVATE_TERMS` secret: ask the user to set it in their own terminal
+(`gh secret set PRIVATE_TERMS --repo <owner/repo> < <their list>`). A file where a private word is
+meant to be (a license's author) goes in `.private-ok` with a reason.
+
+**Install without scripts, and pin exactly.** CI installs with `npm ci --ignore-scripts` (run any
+script the build needs by name), and every dependency in package.json is an exact version, at
+least 7 days old. Loose ranges found here become a baseline issue, not part of this PR.
+
+**`renovate.json`**, if there is none, so action pins and dependencies stay current through PRs.
+Until Renovate has opened its first PR on the repo, don't count on it: `doctor` notes a pin that is
+behind, so bump it by hand.
+
 
 ```json
 {

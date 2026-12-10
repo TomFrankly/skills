@@ -53,8 +53,8 @@ const ISSUE_WORD = /\b(?:[Ii]ssue|PR|[Pp]ull request)s?\s+#?\d+\b|\bGH-\d+\b/g
 const LINK = /\bgithub\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/\d+|(?<![\w/])([\w.-]+\/[\w.-]+)#\d+\b/g
 /** A history cue: "…, not N" is a correction only beside one of these. */
 const HISTORY_CUE = /\b(?:was|were|used to|previously|formerly|fix(?:e[sd])?|changed|regress\w*|bug)\b/i
-/** An old value ends its clause ("10px, not 12."); a number with a word after it is a comparison ("once, not 200 times"). */
-const NOT_NUMBER = /[,(;—–]\s*not\s+(?:the\s+)?\d+(?:\.\d+)?(?:px|rem|em|ms|s|%|:1)?(?![\w-]|\.\d)(?=\s*(?:[.,;:)\]!?—–]|\*\/|-->|$))/gim
+/** "…, not N" keeps an old value; "not N times" is a count, not a correction. */
+const NOT_NUMBER = /[,(;—–]\s*not\s+(?:the\s+)?\d+(?:\.\d+)?(?:px|rem|em|ms|s|%|:1)?(?![\w-]|\.\d)(?!\s+times\b)/gi
 const OLD_BEHAVIOR = /\b(?:used to be|was previously|formerly)\b/gi
 
 /** Every reference to an issue or PR in `said`, and every old value kept beside the new one. */
@@ -72,7 +72,8 @@ function historyHits(said, repo) {
 	if (HISTORY_CUE.test(said)) hits.push(...said.matchAll(NOT_NUMBER))
 	return hits.sort((a, b) => a.index - b.index)
 }
-const HISTORY_OK = /history-ok:\s*\S/
+/** `comment-history-ok: <reason>`, or the short `history-ok`. */
+const HISTORY_OK = /(?:comment-)?history-ok:\s*\S/
 const TEST_FILE = /\.(?:test|spec)\.(?:svelte\.)?[cm]?[tj]sx?$/
 const TEST_NAME = /^[\t ]*(?:it|test|describe)(?:\.\w+)?\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/gm
 

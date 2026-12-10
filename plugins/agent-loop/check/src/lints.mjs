@@ -5,17 +5,17 @@ import { cssSizesInJs } from './sizes.mjs'
 /**
  * `level`: an error fails a run; a warning reports only.
  * `diff`: reported only for what a change adds (`--changed`), never over the whole tree.
- * `ok`: the comment that marks a real exception, with its reason.
+ * `ok`: the comment that marks a real exception, with its reason: always `<id>-ok`.
  */
 export const LINTS = [
 	{
 		id: 'comment-history',
 		level: 'error',
-		ok: 'history-ok',
+		ok: 'comment-history-ok',
 		title: 'Code says what is true, not how it got there',
 		why: "A comment or test name that cites an issue, a PR or the old wrong value tells the story of a mistake. It goes stale, and the next reader has to work out what is true now. The story belongs in the issue, the PR and the commit message, where `git blame` leads from any line.",
-		fix: "State the invariant, not the mistake: drop the issue or PR number and the old wrong value from the comment or test name, and keep the one-line why. Another project's issue (an upstream bug the code works around) is linked in full. A real exception (quoting an outside spec's numbering) takes a `history-ok: <reason>` comment.",
-		// size-ok: the example is CSS quoted as text, not a size the script sets
+		fix: "State the invariant, not the mistake: drop the issue or PR number and the old wrong value from the comment or test name, and keep the one-line why. Another project's issue (an upstream bug the code works around) is linked in full. A real exception (quoting an outside spec's numbering) takes a `comment-history-ok: <reason>` comment.",
+		// css-size-in-js-ok: the example is CSS quoted as text, not a size the script sets
 		bad: { file: 'heading.css', text: "/* Fixes #32: the heading was 12px too tall and covered the next row, so it's 28px, not 40. */\n.heading {\n\theight: 28px;\n}" },
 		good: { file: 'heading.css', text: '/* One row tall, so it never covers the row below. */\n.heading {\n\theight: var(--row-h);\n}' },
 	},
@@ -34,10 +34,10 @@ export const LINTS = [
 		id: 'css-size-in-js',
 		level: 'warn',
 		diff: true,
-		ok: 'size-ok',
+		ok: 'css-size-in-js-ok',
 		title: 'Sizes live in CSS, not in script',
 		why: 'A px size in script is a second source of truth for the layout. When the CSS changes, the script still uses the old number.',
-		fix: "Don't write a px size into a script string: read it from the layout (getBoundingClientRect, getComputedStyle) or a custom property, or set a class and size it in CSS. A real exception takes a `size-ok: <reason>` comment.",
+		fix: "Don't write a px size into a script string: read it from the layout (getBoundingClientRect, getComputedStyle) or a custom property, or set a class and size it in CSS. A real exception takes a `css-size-in-js-ok: <reason>` comment.",
 		bad: { file: 'peek.ts', text: "export function openPeek(pane: HTMLElement) {\n\tpane.style.width = '360px'\n}" },
 		good: { file: 'peek.ts', text: "export function openPeek(pane: HTMLElement) {\n\tpane.classList.add('peek-open')\n}" },
 	},

@@ -1,0 +1,28 @@
+# Checks the text people write on this public repo, not its code: an issue's or PR's title and
+# body, a comment, a review. Runs the default branch's code only, never a pull request's.
+name: Text
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [opened, edited]
+  pull_request_review:
+    types: [submitted, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+permissions:
+  contents: read
+jobs:
+  private:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./plugins/agent-loop
+        with:
+          private: 'true'
+          private-terms: ${{ secrets.PRIVATE_TERMS }}

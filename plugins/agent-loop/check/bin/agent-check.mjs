@@ -10,6 +10,10 @@
  *   agent-check lints                    list the lints
  *   agent-check explain <lint>           a lint's rule, why, fix and example
  *   agent-check doctor [dir]             how far the repo is wired into the shared setup
+ *   agent-check private [dir]            for a public repo: no private word or personal detail in
+ *       [--commits <range>|all]          its files, the commit messages in range,
+ *       [--event <file>] [--no-files]    or a GitHub event's issue, PR or comment text.
+ *                                        Words come from PRIVATE_TERMS or $HOME/.config/skills/private-terms.txt.
  *
  * Exits 0 when nothing fails, 1 when something does, 2 when called wrongly.
  */
@@ -53,6 +57,36 @@ if (args[0] === 'doctor') {
 	}
 	for (const r of results) console.log(`${r.ok === true ? '✓' : r.ok === 'note' ? '!' : '✗'} ${r.what}${r.ok === true ? '' : `\n    ${r.fix}`}`)
 	process.exit(results.some((r) => r.ok === false) ? 1 : 0)
+}
+
+if (args[0] === 'private') {
+	const { privateTerms, scanFiles, scanCommits, scanEvent } = await import('../src/private.mjs')
+	const { readFileSync } = await import('node:fs')
+	let where = '.', commits = null, event = null, files = true
+	const rest = args.slice(1)
+	for (let i = 0; i < rest.length; i++) {
+		if (rest[i] === '--commits') commits = rest[++i] ?? usage('--commits needs a range or all')
+		else if (rest[i] === '--event') event = rest[++i] ?? usage('--event needs a file')
+		else if (rest[i] === '--no-files') files = false
+		else if (rest[i].startsWith('--')) usage(`unknown option ${rest[i]}`)
+		else where = rest[i]
+	}
+	const terms = privateTerms()
+	if (!terms.length) console.log('agent-check private: no private words set (PRIVATE_TERMS or $HOME/.config/skills/private-terms.txt); checking personal details only.')
+	let found
+	try {
+		found = event ? scanEvent(JSON.parse(readFileSync(event, 'utf8')), terms) : []
+		if (files || commits) {
+			const root = repoRoot(where)
+			if (files) found.push(...scanFiles(root, terms))
+			if (commits) found.push(...scanCommits(root, commits, terms))
+		}
+	} catch (e) {
+		usage(String(e.message ?? e).split('\n')[0])
+	}
+	for (const f of found) console.log(`${f.where}: ${f.what}`)
+	console.log(`agent-check private: ${found.length ? `${found.length} found` : 'nothing found'}.`)
+	process.exit(found.length ? 1 : 0)
 }
 
 const opts = {}

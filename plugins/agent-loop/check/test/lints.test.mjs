@@ -34,6 +34,8 @@ describe('comment-history', () => {
 		assert.deepEqual(history('src/a.ts', '// A 1-based index, not 0.\n// Zero-based (not 1-based).\n// A non-text indicator (3:1), not 12:1 text.'), [])
 		assert.deepEqual(history('src/a.ts', '/**\n * An undo step costs what changed, so 200 steps hold each line about once, not 200 times.\n */'), [])
 		assert.deepEqual(history('src/a.ts', '// The gap was 10px, not 12\nconst gap = 10'), ['1 ", not 12" in a comment'])
+		assert.deepEqual(history('src/a.ts', '// The gap was 12px, not 14px wide.\nconst gap = 12'), ['1 ", not 14px" in a comment'])
+		assert.deepEqual(history('src/a.ts', '// The delay was 200ms, not 300ms by default\nconst d = 200'), ['1 ", not 300ms" in a comment'])
 	})
 	it('flags an issue number in a test name, in tests only', () => {
 		assert.deepEqual(history('src/a.test.ts', "it('keeps the heading off the row (#32)', () => {})"), ['1 "#32" in a test name'])
@@ -88,5 +90,14 @@ describe('every lint', () => {
 		it(`${lint.id}: its example is caught, and its fix passes`, () => {
 			assert.ok(lintText(lint.bad.file, lint.bad.text).some((f) => f.lint === lint.id))
 			assert.deepEqual(lintText(lint.good.file, lint.good.text).filter((f) => f.lint === lint.id), [])
+		})
+	for (const lint of LINTS)
+		it(`${lint.id}: \`${lint.id}-ok: <reason>\` above a finding silences it`, () => {
+			assert.equal(lint.ok, `${lint.id}-ok`)
+			const lines = lint.bad.text.split('\n')
+			const note = lint.bad.file.endsWith('.css') ? `/* ${lint.ok}: the test's reason */` : `// ${lint.ok}: the test's reason`
+			const at = Math.min(...lintText(lint.bad.file, lint.bad.text).filter((f) => f.lint === lint.id).map((f) => f.line))
+			lines.splice(at - 1, 0, note)
+			assert.deepEqual(lintText(lint.bad.file, lines.join('\n')).filter((f) => f.lint === lint.id), [])
 		})
 })

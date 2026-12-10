@@ -1,0 +1,6 @@
+# Files where a private word is meant to be (agent-check private skips the word check here, not the personal-details check).
+LICENSE  # the copyright holder's name
+README.md  # the author's name
+.claude-plugin/marketplace.json  # the marketplace owner's name
+plugins/agent-loop/.claude-plugin/plugin.json  # the plugin author's name
+plugins/design-gallery/.claude-plugin/plugin.json  # the plugin author's name

@@ -7,7 +7,8 @@ const STRING = /\/\*[\s\S]*?\*\/|(?<![:\w])\/\/[^\n]*|'(?:\\.|[^'\\\n])*'|"(?:\\
 const PX = /(?<![\w.$}-])(?<!var\([^)]*)[1-9][\d.]*px\b|(?<![\w.$}-])0?\.\d+px\b/
 /** Tests, and code that writes CSS: generated tokens and the build that writes them. */
 const EXEMPT = /\.(?:test|spec)\.|(?:^|\/)(?:tests?|e2e|fixtures?|__tests__|__fixtures__|generated|build)\//
-const SIZE_OK = /size-ok:\s*\S/
+/** `css-size-in-js-ok: <reason>`, or the short `size-ok`. */
+const SIZE_OK = /(?:css-size-in-js|size)-ok:\s*\S/
 
 /** Each px length in a script's strings, in .ts/.js and a Svelte file's <script>. */
 export function cssSizesInJs(rel, text) {

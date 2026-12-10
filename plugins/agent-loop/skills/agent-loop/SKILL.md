@@ -22,9 +22,10 @@ specific to it, and wins where the two disagree.
    never start the same one. Tuning or cleanup you notice along the way gets its own issue.
 4. **Evidence** in the PR: test output; for anything visible, before and after screenshots from a
    check that ran the app (a looping video for motion).
-5. **CI, then one review of the finished work.** A separate reviewer only for large or risky PRs
-   (public API, CI, workflows, hooks, settings, dependencies, or more than about 150 changed
-   lines). The author never reviews its own PR.
+5. **CI, then one review of the finished work.** Every PR is reviewed by someone who didn't
+   write it. For a large or risky PR (public API, CI, workflows, hooks, settings, dependencies,
+   or more than about 150 changed lines) that is a separate reviewer agent; for the rest, the
+   maintainer's agent. The author never reviews its own PR.
 6. **The maintainer merges.** Agents never merge, and auto-merge stays off.
 
 ## Everything on GitHub is public

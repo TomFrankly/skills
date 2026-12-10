@@ -69,6 +69,7 @@ describe('a run over a repo', () => {
 		write('README.md', '# #6\n')
 		assert.deepEqual([run(join(root, 'README.md')).status, run(join(root, 'README.md')).stdout], [0, ''])
 		assert.deepEqual([run('/nowhere/at/all.ts').status, run('/nowhere/at/all.ts').stderr], [0, ''])
+		assert.equal(check(root, { files: [join(root, 'src/new.ts')], changed: 'HEAD' }).files, 1)
 	})
 })
 
@@ -91,8 +92,9 @@ describe('doctor', () => {
 		mkdirSync(join(root, '.github/workflows'), { recursive: true })
 		write('AGENTS.md', 'Follows the agent-loop skill.\n')
 		write('CLAUDE.md', '@AGENTS.md\n')
-		write('.claude/settings.json', JSON.stringify({ enabledPlugins: { 'agent-loop@market': true } }))
-		write('.github/workflows/ci.yml', `steps:\n  - uses: TomFrankly/skills/plugins/agent-loop@${sha} # main\n`)
+		write('.claude/settings.json', JSON.stringify({ extraKnownMarketplaces: { market: { source: { source: 'github', repo: 'TomFrankly/skills', ref: 'agent-loop-v0.1.0' } } }, enabledPlugins: { 'agent-loop@market': true } }))
+		write('.github/workflows/ci.yml', `steps:\n  - run: npm ci --ignore-scripts\n  - uses: TomFrankly/skills/plugins/agent-loop@${sha} # main\n`)
+		write('package.json', JSON.stringify({ dependencies: { a: '1.2.3', '@x/ui': 'npm:@y/ui@0.1.0-main.1' } }))
 		write('renovate.json', '{ "extends": ["helpers:pinGitHubActionDigests"] }')
 		const run = doctor('--offline', root)
 		assert.equal(run.status, 0, run.stdout)
@@ -106,7 +108,63 @@ describe('doctor', () => {
 		assert.equal(doctor('--offline').status, 0)
 	})
 
+	it('fails an unpinned marketplace, npm ci that runs install scripts, and version ranges', () => {
+		const settings = (ref) => write('.claude/settings.json', JSON.stringify({ extraKnownMarketplaces: { market: { source: { source: 'github', repo: 'TomFrankly/skills', ...(ref && { ref }) } } }, enabledPlugins: { 'agent-loop@market': true } }))
+		for (const ref of [undefined, 'main']) {
+			settings(ref)
+			assert.match(doctor('--offline').stdout, /✗ The TomFrankly\/skills marketplace is pinned/)
+		}
+		settings('agent-loop-v0.1.0')
+		write('.github/workflows/ci.yml', `steps:\n  - run: npm ci\n  - uses: TomFrankly/skills/plugins/agent-loop@${'a'.repeat(64)}\n`)
+		write('package.json', JSON.stringify({ dependencies: { a: '^1.2.3', b: 'npm:@y/b@next' } }))
+		const out = doctor('--offline').stdout
+		assert.match(out, /✗ CI installs with npm ci --ignore-scripts/)
+		assert.match(out, /✗ Dependencies are pinned to exact versions[\s\S]*Pin a, b /)
+	})
+
 	it('refuses an unknown option', () => assert.equal(doctor('--nope').status, 2))
+})
+
+describe('agent-check private', () => {
+	const { root, git, write } = repo()
+	after(() => rmSync(root, { recursive: true, force: true }))
+	const env = { ...process.env, PRIVATE_TERMS: 'Zorblax\nquux corp', PRIVATE_TERMS_FILE: '/nowhere' }
+	const run = (...args) => spawnSync(process.execPath, [CLI, 'private', ...args], { cwd: root, encoding: 'utf8', env })
+	write('src/a.ts', '// fine\nexport const a = 1\n')
+	git('init', '-q')
+	git('add', '-A')
+	git('commit', '-qm', 'start')
+
+	it('passes a clean repo', () => assert.equal(run('--commits', 'all').status, 0))
+
+	it('names the file and line of a private word or a personal detail, never what matched', () => {
+		// Built at run time, so this repo's own scan doesn't find them.
+		write('src/b.ts', `// Made for zorblax\nconst p = '/${'Users'}/someone/x'\n`)
+		git('add', '-A')
+		const r = run()
+		assert.equal(r.status, 1)
+		assert.match(r.stdout, /src\/b\.ts:1: a private word/)
+		assert.match(r.stdout, /src\/b\.ts:2: a macOS home path/)
+		assert.doesNotMatch(r.stdout, /zorblax|someone/i)
+	})
+
+	it('skips the word check in a file .private-ok lists, not the personal-details check', () => {
+		write('.private-ok', 'src/b.ts  # the test\n')
+		git('add', '-A')
+		const out = run().stdout
+		assert.doesNotMatch(out, /src\/b\.ts:1/)
+		assert.match(out, /src\/b\.ts:2: a macOS home path/)
+	})
+
+	it('reads commit messages and event text', () => {
+		git('commit', '-qm', 'Ship it for Quux Corp')
+		assert.match(run('--no-files', '--commits', 'HEAD^..HEAD').stdout, /commit [0-9a-f]{12} message line 1: a private word/)
+		write('event.json', JSON.stringify({ issue: { number: 7, title: 'ok', body: 'line one\nfrom zorblax' }, comment: { body: `mail me${'@'}somewhere.io` } }))
+		const r = run('--no-files', '--event', join(root, 'event.json'))
+		assert.equal(r.status, 1)
+		assert.match(r.stdout, /#7 issue body line 2: a private word/)
+		assert.match(r.stdout, /#7 comment line 1: an email address/)
+	})
 })
 
 describe('the git stash hook', () => {
