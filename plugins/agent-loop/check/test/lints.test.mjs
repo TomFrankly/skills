@@ -32,6 +32,8 @@ describe('comment-history', () => {
 		assert.deepEqual(history('src/a.ts', '// The pill sits flush (it used to be indented).'), ['1 "used to be" in a comment'])
 		assert.deepEqual(history('src/a.css', '/* The gap was too wide: 10px, not 12. */\n.a {}'), ['1 ", not 12" in a comment'])
 		assert.deepEqual(history('src/a.ts', '// A 1-based index, not 0.\n// Zero-based (not 1-based).\n// A non-text indicator (3:1), not 12:1 text.'), [])
+		assert.deepEqual(history('src/a.ts', '/**\n * An undo step costs what changed, so 200 steps hold each line about once, not 200 times.\n */'), [])
+		assert.deepEqual(history('src/a.ts', '// The gap was 10px, not 12\nconst gap = 10'), ['1 ", not 12" in a comment'])
 	})
 	it('flags an issue number in a test name, in tests only', () => {
 		assert.deepEqual(history('src/a.test.ts', "it('keeps the heading off the row (#32)', () => {})"), ['1 "#32" in a test name'])
