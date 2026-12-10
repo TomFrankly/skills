@@ -27,6 +27,13 @@ specific to it, and wins where the two disagree.
    lines). The author never reviews its own PR.
 6. **The maintainer merges.** Agents never merge, and auto-merge stays off.
 
+## Everything on GitHub is public
+
+Issues, PRs, comments and project boards are as public as the code. Nothing goes there that
+couldn't be committed: no secrets, personal data, private names or paths that exist on one
+machine. A board holds only issues. Draft items are public and nothing reviews them, so an idea
+becomes an issue.
+
 ## Bugs come with a failing test
 
 A bug fix adds a test that fails without the fix and passes with it; the PR shows both runs.

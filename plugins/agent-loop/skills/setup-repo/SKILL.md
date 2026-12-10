@@ -1,6 +1,6 @@
 ---
 name: setup-repo
-description: Wire a new or existing GitHub repo into the shared agent loop, or bring one up to date — a short AGENTS.md that points to the shared rules, the plugin turned on for everyone who opens the repo, the CI check on what each PR adds, Renovate for the pins, the branch ruleset and labels, then a baseline run whose findings become issues. Use when the user says "set up this repo", "start a new project", "bring this repo up to date with the loop", "set up the agent loop here", or when `agent-check doctor` shows something missing.
+description: Wire a new or existing GitHub repo into the shared agent loop, or bring one up to date — a short AGENTS.md that points to the shared rules, the plugin turned on for everyone who opens the repo, the CI check on what each PR adds, Renovate for the pins, the branch ruleset, labels and a self-moving project board, then a baseline run whose findings become issues. Use when the user says "set up this repo", "start a new project", "bring this repo up to date with the loop", "set up the agent loop here", or when `agent-check doctor` shows something missing.
 ---
 
 # Set up a repo for the agent loop
@@ -141,6 +141,34 @@ Show the user the exact changes and wait for a yes:
 - **Labels**: `bug`, `enhancement`, and `decision` for choices the maintainer makes
   (`gh label create decision --color FBCA04 --description "Needs the maintainer's pick"`).
 
+- **A project board** that moves its own cards, so the issue page and the board show who is
+  working on what and nobody moves cards by hand. Columns (the Status field): Todo, In
+  progress, In review, Done. The board holds only issues; each card already shows its linked PR.
+
+  The API can make and link the board. If the owner has a board marked as a template, copy it;
+  otherwise make one and set its columns:
+
+  ```bash
+  gh project copy <template-number> --source-owner <owner> --target-owner <owner> --title "<repo>"
+  # or: gh project create --owner <owner> --title "<repo>"
+  gh project link <number> --owner <owner> --repo <owner>/<repo>
+  gh project field-list <number> --owner <owner>   # the Status field's id, for a new board
+  gh api graphql -f query='mutation { updateProjectV2Field(input: { fieldId: "<status-id>",
+    singleSelectOptions: [ {name: "Todo", color: GRAY, description: ""},
+      {name: "In progress", color: YELLOW, description: ""},
+      {name: "In review", color: BLUE, description: ""},
+      {name: "Done", color: GREEN, description: ""} ] }) { clientMutationId } }'
+  ```
+
+  The built-in workflows can only be turned on in the web UI (the API can delete one, not turn
+  it on), so tell the user to open the board's **Workflows** tab and check:
+  - **Auto-add to project**: this repo, filter `is:issue is:open`, into Todo.
+  - **Pull request linked to issue**: In progress.
+  - A PR marked ready for review: In review, if the Workflows tab offers it.
+  - **Pull request merged** and **Item closed**: Done.
+
+  A public repo's board is public too; a private repo's board stays private.
+
 ## 4. Baseline
 
 Run the checks over the whole tree once and turn what they find into issues, grouped so nothing
@@ -157,4 +185,4 @@ enforced. Don't fix them in the setup PR.
 ## 5. Hand over
 
 Run `doctor` again and show the result. Tell the user what is left for them: merge the setup PR,
-anything they declined in step 3, and the baseline issues. Never merge the PR yourself.
+anything they declined in step 3, the board's workflows, and the baseline issues. Never merge the PR yourself.
