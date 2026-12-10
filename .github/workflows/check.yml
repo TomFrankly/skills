@@ -1,5 +1,5 @@
-# Checks every pull request and push to main: the manifests agree and no skill leaks a personal
-# path, host, address or private word.
+# Checks every pull request and push to main: the manifests agree, the plugin's tests pass, and
+# nothing in the repo or its commit messages has a private word or a personal detail.
 name: Check
 on:
   pull_request:
@@ -15,11 +15,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, so agent-check private reads every commit message a change adds.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
       - run: node scripts/check.mjs
-        env:
-          # Private words no skill may contain, kept out of this public repo. Empty on PRs from
-          # forks (they get no secrets), which then run the generic checks only.
-          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+      - run: node --test
+      # The plugin's own CI check, run on this repo at the pull request's version.
+      - uses: ./plugins/agent-loop
+        with:
+          private: 'true'
+          # Kept out of this public repo. Empty on PRs from forks (they get no secrets), which
+          # then check personal details only.
+          private-terms: ${{ secrets.PRIVATE_TERMS }}
