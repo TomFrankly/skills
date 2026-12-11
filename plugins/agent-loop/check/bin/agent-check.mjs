@@ -15,6 +15,9 @@
  *       [--event <file>] [--no-files]    or a GitHub event's issue, PR or comment text.
  *                                        Words come from PRIVATE_TERMS or $HOME/.config/skills/private-terms.txt.
  *
+ * A repo's settings are in agent-check.json at its top. `"outside-repo": true` there turns on the
+ * lint that keeps design galleries and planning files out of the repo: agent-check explain outside-repo.
+ *
  * Exits 0 when nothing fails, 1 when something does, 2 when called wrongly.
  */
 import { LINTS, check, lintById, repoRoot } from '../src/run.mjs'
@@ -33,7 +36,7 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 
 if (args[0] === 'lints') {
-	for (const l of LINTS) console.log(`${l.id.padEnd(16)} ${l.level === 'warn' ? 'warning' : 'error  '}${l.diff ? ' (changes only)' : '               '}  ${l.title}`)
+	for (const l of LINTS) console.log(`${l.id.padEnd(16)} ${l.level === 'warn' ? 'warning' : 'error  '}${l.diff ? ' (changes only)' : '               '}  ${l.title}${l.setup ? ' (off until agent-check.json turns it on)' : ''}`)
 	process.exit(0)
 }
 
@@ -41,7 +44,7 @@ if (args[0] === 'explain') {
 	const lint = lintById.get(args[1])
 	if (!lint) usage(`no lint named ${JSON.stringify(args[1])}; agent-check lints lists them`)
 	const indent = (text) => text.replace(/^/gm, '    ')
-	console.log(`${lint.id}: ${lint.title}\n\nWhy\n${indent(lint.why)}\n\nWhat to do\n${indent(lint.fix)}\n\nInstead of (${lint.bad.file})\n${indent(lint.bad.text)}\n\nWrite\n${indent(lint.good.text)}`)
+	console.log(`${lint.id}: ${lint.title}\n\nWhy\n${indent(lint.why)}\n\nWhat to do\n${indent(lint.fix)}${lint.setup ? `\n\nTurn it on\n${indent(lint.setup)}` : ''}\n\nInstead of (${lint.bad.file})\n${indent(lint.bad.text)}\n\nWrite${lint.good.file === lint.bad.file ? '' : ` (${lint.good.file})`}\n${indent(lint.good.text)}`)
 	process.exit(0)
 }
 

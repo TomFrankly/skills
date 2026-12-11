@@ -2,7 +2,7 @@
 /**
  * Claude Code PostToolUse hook: after an Edit or Write, tell the agent what the edit added to the
  * file (findings it didn't have at HEAD). Errors block; warnings advise. Silent when there is
- * nothing new, when the file isn't one the lints read, or when anything goes wrong: a hook must
+ * nothing new, when no lint reads the file, or when anything goes wrong: a hook must
  * never get in the way.
  *
  * Exit 2 with the findings on stderr is how a hook hands text back to the agent.

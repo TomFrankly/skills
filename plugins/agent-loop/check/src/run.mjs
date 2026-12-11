@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { LINTS, lintById, lintText } from './lints.mjs'
+import { keptOutside, outsideRepo, readConfig } from './outside.mjs'
 
 export { LINTS, lintById }
 
@@ -54,6 +55,35 @@ function changedSince(root, ref, only) {
 	return { rels, before }
 }
 
+/** How much of an added file is read for its `outside-repo-ok` note. */
+const HEAD_CHARS = 2000
+
+/**
+ * The `outside-repo` findings: each file the change since `ref` adds (new, copied, untracked, or
+ * moved in from a path the rule doesn't cover) where the repo's settings say none belongs.
+ */
+function addedOutside(root, ref, config, only) {
+	if (only && !only.length) return []
+	const paths = only ? ['--', ...only] : []
+	const status = nulList(git(root, ['diff', '--name-status', '-z', '-M', ref, ...paths]))
+	const rels = nulList(git(root, ['ls-files', '--others', '--exclude-standard', '-z', ...paths]))
+	for (let i = 0; i < status.length; i++) {
+		const kind = status[i][0]
+		if (kind === 'R' || kind === 'C') {
+			const [from, to] = [status[++i], status[++i]]
+			if (kind === 'C' || !keptOutside(from, config)) rels.push(to)
+		} else if (kind === 'A') rels.push(status[++i])
+		else i++
+	}
+	const findings = []
+	for (const rel of [...new Set(rels)].sort()) {
+		if (!keptOutside(rel, config) || !existsSync(join(root, rel))) continue
+		const head = readFileSync(join(root, rel), 'utf8').slice(0, HEAD_CHARS)
+		for (const f of outsideRepo(rel, head, config)) findings.push({ file: rel, ...f, lint: 'outside-repo', level: lintById.get('outside-repo').level })
+	}
+	return findings
+}
+
 function lintTexts(texts, options) {
 	const findings = []
 	for (const [rel, text] of texts) for (const f of lintText(rel, text, options)) findings.push({ file: rel, ...f, level: lintById.get(f.lint).level })
@@ -81,7 +111,8 @@ function added(before, now) {
 export function check(dir, { changed, files } = {}) {
 	const root = repoRoot(dir)
 	const options = { repo: githubRepo(root) }
-	const subset = files ? files.map((p) => toRel(root, isAbsolute(p) ? p : resolve(dir, p))).filter(inScope) : null
+	const named = files ? files.map((p) => toRel(root, isAbsolute(p) ? p : resolve(dir, p))) : null
+	const subset = named ? named.filter(inScope) : null
 	const diff = changed ? changedSince(root, changed, subset) : null
 	const pool = diff ? diff.rels : listFiles(root)
 	const rels = subset ? pool.filter((rel) => subset.includes(rel)) : pool
@@ -89,6 +120,8 @@ export function check(dir, { changed, files } = {}) {
 	let findings = lintTexts(texts, options)
 	if (diff) findings = added(lintTexts(new Map([...diff.before].filter(([rel]) => texts.has(rel))), options), findings)
 	else findings = findings.filter((f) => !lintById.get(f.lint).diff)
+	const outside = diff ? readConfig(root).outside : null
+	if (outside) findings.push(...addedOutside(root, changed, outside, named))
 	const errors = findings.filter((f) => f.level === 'error')
 	const warnings = findings.filter((f) => f.level === 'warn')
 	return { root, mode: diff ? `new since ${changed}` : subset ? 'the files named' : 'the whole tree', files: rels.length, errors, warnings, ok: !errors.length }

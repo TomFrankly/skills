@@ -73,6 +73,83 @@ describe('a run over a repo', () => {
 	})
 })
 
+describe('outside-repo over a repo', () => {
+	const { root, git, write } = repo()
+	after(() => rmSync(root, { recursive: true, force: true }))
+	const found = () => check(root, { changed: 'HEAD' }).errors.map((f) => `${f.file}:${f.line} ${f.lint}`)
+	const turnOn = (value) => write('agent-check.json', JSON.stringify({ 'outside-repo': value }))
+	for (const dir of ['design/old-gallery', 'design/menu-gallery', 'docs/menu-gallery', 'mockups']) mkdirSync(join(root, dir), { recursive: true })
+	write('src/a.ts', 'export const a = 1\n')
+	write('design/old-gallery/index.html', '<title>Old</title>\n')
+	git('init', '-q')
+	git('add', '-A')
+	git('commit', '-qm', 'start')
+
+	it('passes a repo that has not turned it on, whatever the change adds', () => {
+		write('design/menu-gallery/index.html', '<title>Menu</title>\n')
+		write('PLAN.md', '# Plan\n')
+		assert.deepEqual(found(), [])
+		write('agent-check.json', '{}')
+		assert.deepEqual(found(), [])
+	})
+
+	it('fails each gallery or planning file the change adds, untracked, staged or committed', () => {
+		turnOn(true)
+		assert.deepEqual(found(), ['PLAN.md:1 outside-repo', 'design/menu-gallery/index.html:1 outside-repo'])
+		git('add', '-A')
+		assert.deepEqual(found(), ['PLAN.md:1 outside-repo', 'design/menu-gallery/index.html:1 outside-repo'])
+		git('commit', '-qm', 'add a gallery')
+		assert.deepEqual(check(root, { changed: 'HEAD^' }).errors.map((f) => f.file), ['PLAN.md', 'design/menu-gallery/index.html'])
+		assert.deepEqual(found(), [])
+	})
+
+	it('passes a gallery the base already tracks when it is edited, or moved within what the rule covers', () => {
+		write('design/old-gallery/index.html', '<title>Old, edited</title>\n')
+		assert.deepEqual(found(), [])
+		git('checkout', '-q', 'design/old-gallery/index.html')
+		git('mv', 'design/old-gallery', 'design/older-gallery')
+		assert.deepEqual(found(), [])
+		git('mv', 'src/a.ts', 'design/a.ts')
+		assert.deepEqual(found(), ['design/a.ts:1 outside-repo'])
+		git('reset', '-q', '--hard', 'HEAD')
+	})
+
+	it('leaves the whole tree alone, so the rule can be turned on before a cleanup', () => {
+		const r = check(root)
+		assert.deepEqual(r.errors, [])
+		assert.equal(r.ok, true)
+	})
+
+	it('passes an allowed path and a file with outside-repo-ok, and reads added patterns', () => {
+		turnOn({ allow: ['/docs/'], add: ['mockups/'], where: 'the sibling folder my-app-design' })
+		write('docs/menu-gallery/index.html', '<title>The docs site\'s own gallery</title>\n')
+		write('NOTES.md', "<!-- outside-repo-ok: the product's release notes -->\n# Notes\n")
+		write('mockups/menu.png', 'png')
+		assert.deepEqual(found(), ['mockups/menu.png:1 outside-repo'])
+	})
+
+	it('the CLI exits 1, names the file and where such files live, and annotates it', () => {
+		const run = spawnSync(process.execPath, [CLI, '--changed', 'HEAD', '--annotate'], { cwd: root, encoding: 'utf8' })
+		assert.equal(run.status, 1)
+		assert.match(run.stdout, /\nmockups\/menu\.png\n\s+1 {2}outside-repo {2}a design gallery or planning file \(mockups\/\) added to the repo; these live outside it: the sibling folder my-app-design/)
+		assert.match(run.stdout, /::error file=mockups\/menu\.png,line=1,title=outside-repo::/)
+	})
+
+	it('the edit hook blocks the write that adds one', () => {
+		const run = spawnSync(process.execPath, [EDIT_HOOK], { input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(root, 'mockups/menu.png') } }), encoding: 'utf8' })
+		assert.equal(run.status, 2)
+		assert.match(run.stderr, /mockups\/menu\.png:1 {2}outside-repo/)
+		assert.doesNotMatch(run.stderr, /NOTES\.md/)
+	})
+
+	it('the CLI exits 2 on settings it cannot read', () => {
+		turnOn({ patterns: ['mockups/'] })
+		const run = spawnSync(process.execPath, [CLI, '--changed', 'HEAD'], { cwd: root, encoding: 'utf8' })
+		assert.equal(run.status, 2)
+		assert.match(run.stderr, /agent-check\.json: "outside-repo" has no setting "patterns"/)
+	})
+})
+
 describe('doctor', () => {
 	const { root, git, write } = repo()
 	after(() => rmSync(root, { recursive: true, force: true }))

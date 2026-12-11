@@ -61,6 +61,19 @@ instead (see "Where a lesson goes" in the `agent-loop` skill): open an issue the
 **CLAUDE.md** whose first line is `@AGENTS.md`, if it doesn't already import it. Keep anything
 else in it that is about this repo.
 
+**agent-check.json**, only when the user wants design galleries and planning files kept out of
+this repo (ask; a repo that serves its own `design/` folder leaves it off). It turns on the
+`outside-repo` lint, which fails a PR that adds one:
+
+```json
+{ "outside-repo": { "where": "<where they go instead, in words: a sibling folder's name>" } }
+```
+
+with the AGENTS.md rule "**Design galleries and planning files live outside the repo.** Checked
+by: `agent-check` (`outside-repo`)". `where` names no path that exists on one machine.
+`agent-check explain outside-repo` lists the default patterns and the `add`, `remove` and `allow`
+settings. Galleries already tracked are left alone: moving them out is its own issue.
+
 **`.claude/settings.json`**, so everyone who opens the repo in Claude Code is offered the plugin
 and gets its hooks (merge into an existing file; `claude plugin marketplace list` gives the
 marketplace's name and source). If `.gitignore` ignores `.claude/`, change that line to

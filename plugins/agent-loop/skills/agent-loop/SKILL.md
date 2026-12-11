@@ -66,6 +66,9 @@ issue, the PR and the commit message, never in the code.
   or the CSS), or gone. Warned by: `css-size-in-js` for px in script; judgment for the rest.
 - **Tests check classes, not incidents**, and the tests a PR relies on run in CI. If one doesn't,
   the PR says so and pastes the local run.
+- **Working material stays out of a repo that says so.** Where a repo's `agent-check.json` turns
+  on `outside-repo`, design galleries, mockups and planning files are made in the place its
+  findings name, never in the repo or a worktree of it. Checked by: `outside-repo`.
 - **Names grow with scope.** Single letters only in a scope a few lines long.
 - **Write plainly**, in code, docs and UI text, without the patterns in Wikipedia's "Signs of AI
   writing".
