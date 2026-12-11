@@ -1,11 +1,14 @@
 // The process lints: rules about how code is written that hold in any repo, whatever its stack.
 import { historyComments, longComments } from './comments.mjs'
+import { OUTSIDE_DEFAULTS } from './outside.mjs'
 import { cssSizesInJs } from './sizes.mjs'
 
 /**
  * `level`: an error fails a run; a warning reports only.
  * `diff`: reported only for what a change adds (`--changed`), never over the whole tree.
  * `ok`: the comment that marks a real exception, with its reason: always `<id>-ok`.
+ * `paths`: judges where a file is, not its text, and only a file the change adds.
+ * `setup`: for a lint that is off until a repo turns it on, how to.
  */
 export const LINTS = [
 	{
@@ -41,11 +44,24 @@ export const LINTS = [
 		bad: { file: 'peek.ts', text: "export function openPeek(pane: HTMLElement) {\n\tpane.style.width = '360px'\n}" },
 		good: { file: 'peek.ts', text: "export function openPeek(pane: HTMLElement) {\n\tpane.classList.add('peek-open')\n}" },
 	},
+	{
+		id: 'outside-repo',
+		level: 'error',
+		diff: true,
+		paths: true,
+		ok: 'outside-repo-ok',
+		title: 'Design galleries and planning files live outside the repo',
+		why: "A gallery or a plan is working material for one decision. In the repo it ships to everyone who clones it, goes stale once the decision is made, and in a public repo publishes drafts nobody meant to publish. A .gitignore line doesn't stop a forced add.",
+		fix: "Move the file out of the repo, to the place the finding names, and make the next one there. If it is the product's own (a doc the repo ships, a source folder that happens to be named design), add its path to `allow` in agent-check.json, or put `outside-repo-ok: <reason>` in the file's first lines.",
+		setup: 'Off until the repo turns it on in agent-check.json at its top:\n\n{ "outside-repo": true }\n\nOr, with any of these settings:\n\n{ "outside-repo": { "where": "the sibling folder <repo>-design", "add": ["mockups/"], "remove": ["/TODO.md"], "allow": ["/docs/"] } }\n\n`where` is printed with each finding. Patterns read as .gitignore\'s do, without regard to case. The defaults:\n' + OUTSIDE_DEFAULTS.join('  '),
+		bad: { file: 'design/menu-gallery/index.html', text: '<!doctype html>\n<title>Menu options</title>' },
+		good: { file: '../my-app-design/menu-gallery/index.html', text: '<!doctype html>\n<title>Menu options</title>' },
+	},
 ]
 
 export const lintById = new Map(LINTS.map((lint) => [lint.id, lint]))
 
-/** Every finding in one file's text: `{ line, lint, what }`. `repo` (`owner/name`) lets comment-history catch the repo's own issue links. */
+/** Every finding in one file's text (the `paths` lints aside): `{ line, lint, what }`. `repo` (`owner/name`) lets comment-history catch the repo's own issue links. */
 export function lintText(rel, text, { repo } = {}) {
 	const tag = (lint, found) => found.map((f) => ({ line: f.line, lint, what: f.what }))
 	return [

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import { comments, historyComments, longComments, LONG_COMMENT_LINES } from '../src/comments.mjs'
 import { cssSizesInJs } from '../src/sizes.mjs'
 import { LINTS, lintText } from '../src/lints.mjs'
+import { OUTSIDE_DEFAULTS, keptOutside, outsideConfig, outsideRepo } from '../src/outside.mjs'
 
 const history = (rel, text, repo) => historyComments(rel, text, { repo }).map((f) => `${f.line} ${f.what}`)
 const sizes = (rel, text) => cssSizesInJs(rel, text).map((f) => `${f.line} ${f.what}`)
@@ -85,19 +86,70 @@ describe('long-comment', () => {
 	})
 })
 
+describe('outside-repo', () => {
+	const on = outsideConfig(true)
+	const kept = (rel, config = on) => keptOutside(rel, config)
+	it('is off until the repo turns it on', () => {
+		for (const value of [undefined, null, false]) assert.equal(outsideConfig(value), null)
+		assert.equal(kept('design/menu-gallery/index.html', null), null)
+		assert.deepEqual(outsideRepo('design/menu-gallery/index.html', '', null), [])
+	})
+	it('keeps out gallery folders and the gallery shell at any depth, whatever the case', () => {
+		assert.equal(kept('design/menu-gallery/index.html'), 'design/')
+		assert.equal(kept('apps/web/Design/tokens.png'), 'design/')
+		assert.equal(kept('mockups/menu-gallery/index.html'), '*-gallery/')
+		assert.equal(kept('mockups/menu/gallery.js'), 'gallery.js')
+		assert.equal(kept('mockups/menu/gallery.css'), 'gallery.css')
+	})
+	it('keeps out planning documents: named ones at the top, *.plan.md anywhere', () => {
+		for (const rel of ['PLAN.md', 'plan.md', 'NOTES.md', 'TODO.md', 'plan/steps.md', 'planning/q3/roadmap.md']) assert.ok(kept(rel), rel)
+		assert.equal(kept('docs/launch.plan.md'), '*.plan.md')
+	})
+	it('passes source, docs, and names that only look alike', () => {
+		for (const rel of ['src/a.ts', 'README.md', 'docs/PLAN.md', 'src/plan/price.ts', 'src/designs/a.ts', 'src/redesign/a.ts', 'src/gallery.json', 'src/photo-gallery.ts', 'docs/plan.md.txt'])
+			assert.equal(kept(rel), null, rel)
+	})
+	it('takes added patterns, drops removed defaults, and passes allowed paths', () => {
+		const config = outsideConfig({ add: ['mockups/', '/scratch/**/*.html'], remove: ['/TODO.md', 'design/'], allow: ['/docs/', 'design/tokens/'] })
+		assert.equal(kept('mockups/a.png', config), 'mockups/')
+		assert.equal(kept('scratch/a/b/c.html', config), '/scratch/**/*.html')
+		assert.equal(kept('scratch/a/b/c.md', config), null)
+		assert.equal(kept('TODO.md', config), null)
+		assert.equal(kept('design/a.html', config), null)
+		assert.equal(kept('docs/menu-gallery/index.html', config), null)
+		assert.equal(kept('packages/docs/menu-gallery/index.html', config), '*-gallery/')
+		assert.equal(kept('design/tokens/a.json', outsideConfig({ allow: ['design/tokens/'] })), null)
+	})
+	it('says the file lives outside the repo, and where when the repo says', () => {
+		assert.deepEqual(outsideRepo('PLAN.md', '# Plan', on), [{ line: 1, what: 'a design gallery or planning file (/PLAN.md) added to the repo; these live outside it' }])
+		assert.match(outsideRepo('PLAN.md', '# Plan', outsideConfig({ where: 'the sibling folder my-app-design' }))[0].what, /these live outside it: the sibling folder my-app-design$/)
+	})
+	it('refuses settings it cannot read', () => {
+		for (const value of ['yes', [], { patterns: [] }, { add: 'mockups/' }, { add: [''] }, { where: 1 }, { remove: ['mockups/'] }]) assert.throws(() => outsideConfig(value), /agent-check\.json/)
+		assert.ok(OUTSIDE_DEFAULTS.every((pattern) => outsideConfig({ remove: [pattern] })))
+	})
+	it('is an error, only for files a change adds', () => {
+		const lint = LINTS.find((l) => l.id === 'outside-repo')
+		assert.deepEqual([lint.level, lint.diff, lint.paths], ['error', true, true])
+	})
+})
+
+/** A lint's findings in one file: a `paths` lint as a repo that turned it on would report a file added there. */
+const findings = (lint, rel, text) => (lint.paths ? outsideRepo(rel, text, outsideConfig(true)).map((f) => ({ ...f, lint: lint.id })) : lintText(rel, text)).filter((f) => f.lint === lint.id)
+
 describe('every lint', () => {
 	for (const lint of LINTS)
 		it(`${lint.id}: its example is caught, and its fix passes`, () => {
-			assert.ok(lintText(lint.bad.file, lint.bad.text).some((f) => f.lint === lint.id))
-			assert.deepEqual(lintText(lint.good.file, lint.good.text).filter((f) => f.lint === lint.id), [])
+			assert.ok(findings(lint, lint.bad.file, lint.bad.text).length)
+			assert.deepEqual(findings(lint, lint.good.file, lint.good.text), [])
 		})
 	for (const lint of LINTS)
 		it(`${lint.id}: \`${lint.id}-ok: <reason>\` above a finding silences it`, () => {
 			assert.equal(lint.ok, `${lint.id}-ok`)
 			const lines = lint.bad.text.split('\n')
 			const note = lint.bad.file.endsWith('.css') ? `/* ${lint.ok}: the test's reason */` : `// ${lint.ok}: the test's reason`
-			const at = Math.min(...lintText(lint.bad.file, lint.bad.text).filter((f) => f.lint === lint.id).map((f) => f.line))
+			const at = Math.min(...findings(lint, lint.bad.file, lint.bad.text).map((f) => f.line))
 			lines.splice(at - 1, 0, note)
-			assert.deepEqual(lintText(lint.bad.file, lines.join('\n')).filter((f) => f.lint === lint.id), [])
+			assert.deepEqual(findings(lint, lint.bad.file, lines.join('\n')), [])
 		})
 })
